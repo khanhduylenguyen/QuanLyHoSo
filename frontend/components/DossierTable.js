@@ -395,6 +395,9 @@ export default function DossierTable({
               }`}
             >
               <option value="">⚠️ Chưa phân công</option>
+              {row.original.canBoThuLy && !canBoList.some((user) => user._id === row.original.canBoThuLy._id) && (
+                <option value={row.original.canBoThuLy._id}>👤 {getUserName(row.original.canBoThuLy)} (đã khoá)</option>
+              )}
               {canBoList.map((user) => (
                 <option key={user._id} value={user._id}>
                   👤 {getUserName(user)}

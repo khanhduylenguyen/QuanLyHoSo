@@ -402,6 +402,9 @@ export default function DossierFormModal({ open, dossier, role, userId, meta, ca
               ) : (
                 <select value={form.canBoThuLy} onChange={update('canBoThuLy')} className={`${inputClass} bg-white`}>
                   <option value="">— Chưa phân công —</option>
+                  {dossier?.canBoThuLy && !canBoList.some((user) => user._id === dossier.canBoThuLy._id) && (
+                    <option value={dossier.canBoThuLy._id}>{getUserName(dossier.canBoThuLy)} (đã khoá)</option>
+                  )}
                   {canBoList.map((user) => (
                     <option key={user._id} value={user._id}>
                       {getUserName(user)}
