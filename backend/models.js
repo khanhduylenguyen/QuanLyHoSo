@@ -231,7 +231,9 @@ dossierSchema.pre('validate', function syncSubmissions() {
   if (!this.isModified('lanTrinh')) return;
   this.lanTrinh.sort((a, b) => new Date(a.ngay) - new Date(b.ngay));
   const last = this.lanTrinh[this.lanTrinh.length - 1];
-  this.ngayTrinhThucTe = last ? last.ngay : null;
+  // Hồ sơ mới không có lần trình (vd. nhập sổ GCN, ngày trình lấy từ các bước): giữ ngày đã tính sẵn.
+  if (last) this.ngayTrinhThucTe = last.ngay;
+  else if (!this.isNew) this.ngayTrinhThucTe = null;
   if (this.isNew || this.isModified('trangThai') || this.trangThai === 'HOAN_THANH') return;
   if (!last) {
     if (this.trangThai === 'CHO_LANH_DAO_DUYET') this.trangThai = 'DANG_XU_LY';
@@ -276,7 +278,8 @@ dossierSchema.pre('validate', function syncCompletionDate() {
 dossierSchema.pre('validate', function autoCalculateDates() {
   applyWorkflow(this, {
     changed: (field) => this.isNew || this.isModified(field),
-    explicit: (field) => (this.isNew ? this[field] !== null && this[field] !== undefined : this.isModified(field)),
+    // Ô hạn bị xoá trống (null) không tính là "tự nhập" → được tính lại ("Để trống = tự tính").
+    explicit: (field) => (this.isNew || this.isModified(field)) && this[field] !== null && this[field] !== undefined,
   });
 });
 

@@ -931,7 +931,11 @@ api.put(
     if (Object.keys(payload).length === 0) {
       throw new HttpError(400, 'Không có trường hợp lệ nào để cập nhật');
     }
-    if ('canBoThuLy' in payload) await assertAssigneeIsCanBo(payload.canBoThuLy);
+    // Chỉ kiểm tra khi đổi người thụ lý: form sửa luôn gửi lại canBoThuLy hiện tại,
+    // giữ nguyên cán bộ đã bị khoá thì vẫn phải lưu được các trường khác.
+    if ('canBoThuLy' in payload && String(payload.canBoThuLy ?? '') !== String(dossier.canBoThuLy ?? '')) {
+      await assertAssigneeIsCanBo(payload.canBoThuLy);
+    }
 
     // Không cho phép client tự ghi ngày tính toán.
     const before = dossier.toObject();
@@ -1385,14 +1389,30 @@ importRouter.get(
 
 // Hoàn tác lô từ ngưỡng này trở lên phải gửi ?confirm=<số hồ sơ> (người dùng gõ lại) để tránh bấm nhầm.
 const UNDO_CONFIRM_MIN = 20;
+const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 importRouter.delete(
   '/batches/:batchId',
   asyncHandler(async (req, res) => {
     const dossiers = await Dossier.find({ 'nguonNhap.lanNhap': String(req.params.batchId) })
-      .select('maHoSo tenHoSo nguonNhap.tep')
+      .select('maHoSo tenHoSo nguonNhap.tep createdAt updatedAt')
       .lean();
     if (dossiers.length === 0) throw new HttpError(404, 'Không tìm thấy lần nhập này');
+    // Hoàn tác = xoá hàng loạt. Chỉ ADMIN (người có quyền xoá) được hoàn tác bất kỳ lần nhập nào;
+    // vai trò khác chỉ hoàn tác được lần nhập vừa làm (trong 24 giờ) và chưa ai sửa hồ sơ nào của lần đó.
+    if (!PERMISSIONS.DOSSIER_DELETE.includes(req.auth.role)) {
+      const importedAt = Math.min(...dossiers.map((d) => new Date(d.createdAt).getTime()));
+      if (!Number.isFinite(importedAt) || Date.now() - importedAt > UNDO_WINDOW_MS) {
+        throw new HttpError(403, 'Lần nhập này đã quá 24 giờ — chỉ Admin được hoàn tác');
+      }
+      const edited = dossiers.filter((d) => new Date(d.updatedAt).getTime() - new Date(d.createdAt).getTime() > 60 * 1000);
+      if (edited.length > 0) {
+        throw new HttpError(
+          403,
+          `Đã có ${edited.length} hồ sơ của lần nhập này được sửa sau khi nhập (vd. ${edited[0].maHoSo}) — chỉ Admin được hoàn tác`
+        );
+      }
+    }
     if (dossiers.length >= UNDO_CONFIRM_MIN && Number(req.query.confirm) !== dossiers.length) {
       throw new HttpError(400, `Lần nhập này có ${dossiers.length} hồ sơ — xác nhận bằng cách nhập đúng số ${dossiers.length}`);
     }
