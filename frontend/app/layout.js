@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 
@@ -13,6 +14,8 @@ export default function RootLayout({ children }) {
     <html lang="vi" className={inter.variable}>
       <body className="flex min-h-screen flex-col bg-slate-100 font-sans text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
         {children}
+        {/* Vercel Web Analytics: đếm lượt truy cập (ẩn danh). Bật trong Vercel → project → Analytics. */}
+        <Analytics />
       </body>
     </html>
   );
