@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Info, Loader2, Lock, User } from 'lucide-react';
+import WakeServer from '@/components/WakeServer';
 import { api } from '@/lib/api';
 import { getSession, saveSession } from '@/lib/auth';
 
@@ -77,6 +78,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [serverDown, setServerDown] = useState(false);
 
   // Đã đăng nhập thì vào thẳng trang chính; bị đá ra do token hết hạn thì báo cho người dùng.
   useEffect(() => {
@@ -88,6 +90,29 @@ export default function LoginPage() {
       setNotice('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
     }
   }, [router]);
+
+  // Hỏi thăm backend ngay khi mở trang để báo sớm, không đợi tới lúc bấm đăng nhập.
+  useEffect(() => {
+    let cancelled = false;
+    api.isServerReady().then((ready) => {
+      if (!cancelled) setServerDown(!ready);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleServerReady = () => {
+    setServerDown(false);
+    setError('');
+    setNotice('Máy chủ đã sẵn sàng, mời bạn đăng nhập.');
+  };
+
+  /** Lỗi mạng (status 0) → hiện khung đánh thức máy chủ; lỗi khác → hiện thông báo. */
+  const showError = (err, fallback) => {
+    setServerDown(err.status === 0);
+    if (err.status !== 0) setError(err.message || fallback);
+  };
 
   /** Gõ lại vào ô nào thì ẩn lỗi cũ để người dùng biết đang thử lại. */
   const handleChange = (setter) => (event) => {
@@ -108,7 +133,7 @@ export default function LoginPage() {
       setNotice(data.message);
       setForgotMode(false);
     } catch (forgotError) {
-      setError(forgotError.message || 'Không gửi được yêu cầu');
+      showError(forgotError, 'Không gửi được yêu cầu');
     } finally {
       setIsLoading(false);
     }
@@ -133,7 +158,7 @@ export default function LoginPage() {
       router.replace(data.user.mustChangePassword ? '/account?force=1' : '/');
       // Giữ trạng thái loading cho tới khi trang chính hiện lên.
     } catch (loginError) {
-      setError(loginError.message || 'Đăng nhập thất bại');
+      showError(loginError, 'Đăng nhập thất bại');
       setIsLoading(false);
     }
   };
@@ -154,6 +179,7 @@ export default function LoginPage() {
           {forgotMode ? (
             <form onSubmit={handleForgotPassword} className="mt-8 space-y-5" noValidate>
               <Alert tone="error" icon={AlertCircle} message={error} />
+              {serverDown && <WakeServer onReady={handleServerReady} />}
               <div>
                 <label htmlFor="identifier" className="mb-1.5 block text-xs font-semibold text-slate-700">
                   Tên đăng nhập hoặc email
@@ -193,6 +219,7 @@ export default function LoginPage() {
           <form onSubmit={handleLogin} className="mt-8 space-y-5" noValidate>
             <Alert tone="info" icon={Info} message={notice} />
             <Alert tone="error" icon={AlertCircle} message={error} />
+            {serverDown && <WakeServer onReady={handleServerReady} />}
 
             {/* Tên đăng nhập */}
             <div>

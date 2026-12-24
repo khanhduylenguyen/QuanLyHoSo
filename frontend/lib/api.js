@@ -1,6 +1,7 @@
 import { clearSession, getToken } from '@/lib/auth';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8081/api';
+export const HEALTH_URL = `${API_BASE}/health`;
 
 export class ApiError extends Error {
   constructor(status, message, details) {
@@ -55,6 +56,12 @@ const toSearchParams = (query = {}) =>
   new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== '')).toString();
 
 export const api = {
+  /** Backend có trả lời không (false khi đang ngủ, bị chặn hoặc mất mạng). Không ném lỗi. */
+  isServerReady: () =>
+    request('/health', { auth: false }).then(
+      () => true,
+      () => false
+    ),
   login: (username, password) =>
     request('/auth/login', { method: 'POST', body: { username, password }, auth: false }),
   getMe: () => request('/auth/me'),
